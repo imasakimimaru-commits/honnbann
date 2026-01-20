@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>位置情報テスト</title>
+  <style>
+    body { font-family: sans-serif; padding: 20px; }
+    #status { margin-top: 20px; font-size: 18px; }
+    #qrcode { margin-top: 30px; }
+  </style>
+</head>
+<body>
+
+<h2>位置情報テスト</h2>
+<p>このページを開いている間だけ、現在地を監視します。</p>
+
+<div id="status">スマホでQRコードを読み取ってください。</div>
+
+<h3>スマホでアクセスするURL（QRコード）</h3>
+<div id="qrcode"></div>
+
+<!-- QRコード生成ライブラリ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<script>
+// ------------------------------
+// スマホでアクセスするURL（あなたのPCのIP）
+// ------------------------------
+const accessURL = "http://10.108.0.166:5500/?from=qr";
+
+// QRコード生成
+new QRCode(document.getElementById("qrcode"), {
+  text: accessURL,
+  width: 200,
+  height: 200
+});
+
+// ------------------------------
+// スマホ判定
+// ------------------------------
+function isMobile() {
+  return /iPhone|Android.+Mobile|iPad|iPod/i.test(navigator.userAgent);
+}
+
+// QR経由判定
+const params = new URLSearchParams(location.search);
+const fromQR = params.get("from") === "qr";
+
+// ------------------------------
+// 目標地点（大阪市北区中崎西2丁目3-35）
+// ------------------------------
+const target = {
+  lat: 34.705018,
+  lng: 135.505657
+};
+
+// ------------------------------
+// 距離計算（Haversine）
+// ------------------------------
+function distance(lat1, lng1, lat2, lng2) {
+  const R = 6371e3;
+  const toRad = x => x * Math.PI / 180;
+
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLng / 2) ** 2;
+
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// ------------------------------
+// スマホ + QR の場合のみ位置監視
+// ------------------------------
+if (isMobile() && fromQR) {
+
+  document.getElementById("status").innerHTML =
+    "現在地を取得中...";
+
+  navigator.geolocation.watchPosition(
+    (pos) => {
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+
+      const dist = distance(lat, lng, target.lat, target.lng);
+
+      document.getElementById("status").innerHTML =
+        `現在地：${lat.toFixed(6)}, ${lng.toFixed(6)}<br>
+         目的地までの距離：${Math.round(dist)} m`;
+
+      if (dist < 300) {
+        alert("目的地の ECC の近くに到達しました！");
+      }
+    },
+    (err) => {
+      document.getElementById("status").innerHTML =
+        "位置情報が取得できません：" + err.message;
+    },
+    {
+      enableHighAccuracy: true,
+      maximumAge: 0,
+      timeout: 10000
+    }
+  );
+
+} else {
+  document.getElementById("status").innerHTML =
+    "この端末では位置情報は使用できません。<br>スマホでQRコードを読み取ってください。";
+}
+</script>
+
+</body>
+</html>
